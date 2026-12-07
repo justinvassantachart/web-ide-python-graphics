@@ -110,7 +110,9 @@ standard-library `turtle` and raises a clear error on unsupported calls.
   `to_front`/`to_back`/`forward`/`backward`, `get_bounds`, `delete`.
 - Scene: `canvas.clear()`, `canvas.move(obj, dx, dy)`, `canvas.delete(obj)`.
 - Input/timing: `get_event(timeout=None)`, `poll_event()`, `get_mouse()`,
-  `wait_for_click()`, `pause(ms)`, `is_open()`.
+  `wait_for_click()`, `pause(ms)`, `is_open()`. `get_mouse()` and
+  `wait_for_click()` wait for a click made after the call; earlier clicks
+  stay available only to `get_new_mouse_clicks()` and the event queue.
 
 Invalid arguments raise `GraphicsError`; `GraphicsClosed` signals the run ended.
 
