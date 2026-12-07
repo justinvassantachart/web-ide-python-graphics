@@ -1,3 +1,22 @@
+# 0.3.0-images.2 input and clipping corrections
+
+Supersedes images.1. `get_mouse()` and `wait_for_click()` now wait for a click
+made after the call: the Python client discards queued `mouseclick` events
+(`drain_events`) before it waits, so a click made while the program was
+computing, reading `input()` or stopped in the debugger no longer satisfies the
+wait. Polling calls (`get_new_mouse_clicks()`, `poll_event()`, `get_event()`)
+keep their queue semantics. The renderer clips drawn objects to the canvas
+rectangle, so a shape that extends past the canvas no longer paints into the
+letterbox bands of a panel narrower or shorter than the canvas.
+
+The wire protocol, host service, image library and starters are unchanged, so
+the images.0 and images.1 evidence below still applies to them. This release
+adds two CPython tests (26 total) for the click wait and one renderer test for
+the clip; exact-head CI passes `npm run validate` and the clean packed
+consumer. The clip was also checked in Chromium with the rendered SVG in a
+panel narrower than the canvas. The Chromium/Firefox/WebKit fixture matrix was
+not re-run for this release.
+
 # 0.3.0-images.1 starter correction
 
 Supersedes images.0 for staging. The Sand starter now paints each press/drag event

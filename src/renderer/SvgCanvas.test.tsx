@@ -60,6 +60,38 @@ describe('SvgCanvas rendering', () => {
   })
 })
 
+describe('SvgCanvas clipping', () => {
+  let container: HTMLDivElement
+  afterEach(() => { container?.remove() })
+
+  it('clips every drawn object to the canvas, with a clip region per canvas', async () => {
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    const big: SceneSnapshot['objects'] = [
+      { id: 'big', kind: 'oval', visible: true, style, x: -50, y: -50, w: 300, h: 200 },
+    ]
+    await act(async () => {
+      createRoot(container).render(createElement('div', null,
+        createElement(SvgCanvas, { snapshot: snapshot(big) }),
+        createElement(SvgCanvas, { snapshot: { ...snapshot(big), canvas: { w: 80, h: 60, background: 'white', title: '' } } }),
+      ))
+    })
+    const regions = [...container.querySelectorAll('svg')].map((svg) => {
+      const ellipse = svg.getElementsByTagName('ellipse')[0]!
+      const reference = /^url\(#(.+)\)$/.exec(ellipse.parentElement!.getAttribute('clip-path') ?? '')
+      const rect = document.getElementById(reference?.[1] ?? '')?.firstElementChild
+      // The clip region belongs to the same canvas and matches its size.
+      expect(rect?.closest('svg')).toBe(svg)
+      return { id: reference?.[1], x: rect?.getAttribute('x'), y: rect?.getAttribute('y'), w: rect?.getAttribute('width'), h: rect?.getAttribute('height') }
+    })
+    expect(regions.map(({ x, y, w, h }) => ({ x, y, w, h }))).toEqual([
+      { x: '0', y: '0', w: '200', h: '100' },
+      { x: '0', y: '0', w: '80', h: '60' },
+    ])
+    expect(regions[0]!.id).not.toBe(regions[1]!.id)
+  })
+})
+
 describe('SvgCanvas input (scaled coordinates, focus-scoped)', () => {
   let container: HTMLDivElement
   afterEach(() => { container?.remove() })
