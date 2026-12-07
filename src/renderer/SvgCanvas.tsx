@@ -5,7 +5,7 @@
  * focused (never document-wide). Text is set as element textContent, never HTML.
  */
 
-import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { GraphicsControls } from './GraphicsControls'
 import { RasterImage, type ImageResourceReader } from './RasterImage'
@@ -127,6 +127,11 @@ export function SvgCanvas({ snapshot, onInput, bindMeasure, readImageResource }:
   const pointer = useRef({ down: false, button: 0, x0: 0, y0: 0, moved: false })
   const [focusRing, setFocusRing] = useState(false)
   const { canvas, objects } = snapshot
+  // The element is not always the canvas's shape: `max-width`/`max-height`
+  // shrink one side only, so the viewBox is letterboxed inside it and the
+  // element's own overflow clip no longer sits on the canvas edge. Clip the
+  // drawing to the canvas itself so nothing paints into those bands.
+  const clipId = `python-graphics-clip-${useId().replace(/[^A-Za-z0-9_-]/g, '')}`
 
   const toLogical = useCallback((clientX: number, clientY: number): [number, number] | null => {
     const svg = svgRef.current
@@ -226,8 +231,15 @@ export function SvgCanvas({ snapshot, onInput, bindMeasure, readImageResource }:
         onKeyDown={onKeyDown}
         onKeyUp={onKeyUp}
       >
+        <defs>
+          <clipPath id={clipId}>
+            <rect x={0} y={0} width={canvas.w} height={canvas.h} />
+          </clipPath>
+        </defs>
         <rect x={0} y={0} width={canvas.w} height={canvas.h} fill={canvas.background} />
-        {objects.map(object => renderObject(object, readImageResource))}
+        <g clipPath={`url(#${clipId})`}>
+          {objects.map(object => renderObject(object, readImageResource))}
+        </g>
         {/* Off-screen probe for text measurement; never visible. */}
         <text ref={measureTextRef} x={-99999} y={-99999} visibility="hidden" aria-hidden="true" />
       </svg>
