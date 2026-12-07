@@ -34,6 +34,8 @@ class Device:
         self.welcome = None
         self.objects = []
         self.events = []
+        # Input the user provides only once the program is blocked in a wait.
+        self.later = []
 
     def open(self, path, flags):
         self.opens += 1
@@ -73,7 +75,13 @@ class Device:
             elif channel == 3:
                 result = len(self.messages)
             elif message['op'] == 'wait_event':
+                if not self.events and self.later:
+                    self.events.append(self.later.pop(0))
                 result = {'event': self.events.pop(0) if self.events else None}
+            elif message['op'] == 'drain_events':
+                drained = [event for event in self.events if event and event['kind'] in message['kinds']]
+                self.events = [event for event in self.events if event not in drained]
+                result = {'events': drained}
             self.output.extend(frame(channel, {'id': message['id'], 'ok': True, 'result': result}))
         elif message['op'] == 'add':
             self.objects.append(message)
@@ -131,6 +139,27 @@ class TransportTests(unittest.TestCase):
         self.assertEqual((event.x, event.y), (3, 4))
         waits = [m for _, m in self.dev.messages if m.get('op') == 'wait_event']
         self.assertEqual([m['timeout_ms'] for m in waits], [60000, 60000])
+
+    def test_waiting_for_a_click_ignores_clicks_made_before_the_wait(self):
+        canvas = graphics.Canvas()
+        early = {'kind': 'mouseclick', 'x': 1, 'y': 2, 'button': 0}
+        key = {'kind': 'keydown', 'key': 'a'}
+        # Queued while the program was busy (input(), a breakpoint, computing).
+        self.dev.events = [early, key, dict(early)]
+        self.dev.later = [{'kind': 'mouseclick', 'x': 8, 'y': 9, 'button': 0}]
+        self.assertEqual(canvas.wait_for_click(), (8, 9))
+        self.assertEqual(self.dev.events, [])
+
+        # Polling still reports every click made since the previous poll.
+        self.dev.events = [early, key]
+        self.assertEqual([(e.x, e.y) for e in canvas.get_new_mouse_clicks()], [(1, 2)])
+        self.assertEqual(self.dev.events, [key])
+
+    def test_waiting_for_a_click_returns_none_once_the_device_closes(self):
+        canvas = graphics.Canvas()
+        self.dev.response = lambda channel, message: b''
+        self.assertIsNone(canvas.get_mouse())
+        self.assertFalse(canvas.is_open())
 
     def test_preserves_safe_error_code_and_accepts_followup_request(self):
         client = transport.get_connection().service('echo')

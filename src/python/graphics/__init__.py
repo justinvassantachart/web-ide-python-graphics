@@ -531,7 +531,19 @@ class Canvas:
         return Event(data) if data else None
 
     def get_mouse(self):
-        """Blocks until the next mouse click; returns (x, y) or None if closed."""
+        """Blocks until the next mouse click; returns (x, y) or None if closed.
+
+        Only a click made after this call counts. The host queues input while
+        the program is busy (computing, reading ``input()``, or stopped in the
+        debugger) so polling loops never miss an event; a blocking wait must
+        not be satisfied by one of those earlier clicks, so they are discarded
+        first. Use :meth:`get_new_mouse_clicks` to read clicks already made.
+        """
+        if self.is_open():
+            try:
+                self._drain(["mouseclick"])
+            except GraphicsClosed:
+                self._closed = True
         while self.is_open():
             event = self.get_event()
             if event is None:
@@ -541,6 +553,7 @@ class Canvas:
         return None
 
     def wait_for_click(self):
+        """Blocks until the user clicks after this call; see :meth:`get_mouse`."""
         return self.get_mouse()
 
     def pause(self, milliseconds):

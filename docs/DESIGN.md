@@ -203,6 +203,11 @@ text origin; `center` common for labels).
 - `wait_event` pops the oldest; if empty it **parks** until an event arrives or
   `timeout_ms` elapses (host timer) → `{event:null}`. At most a small bounded number
   of parked requests is accepted; beyond that → `bad_request`.
+- The queue fills whenever the guest is not asking for input: while it computes,
+  blocks on `input()`, or is stopped in the debugger. That is what polling loops
+  need, but a blocking "wait for the next click" must not return a click made
+  before the wait began. `Canvas.get_mouse()`/`wait_for_click()` therefore first
+  discard queued `mouseclick` events with `drain_events`, then wait.
 
 ### 3.4 Errors (codes)
 
